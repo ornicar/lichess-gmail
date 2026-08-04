@@ -57,8 +57,106 @@ const clickReply = () => {
   if (replies.length > 0) replies[replies.length - 1].click();
 };
 
+function isGmailSignatureSeparator(node) {
+  if (!node) return false;
+  if (node.nodeType === 3) {
+    return /^--\s*$/.test((node.textContent || '').replace(/\u00a0/g, ' ').trim());
+  }
+  if (node.nodeType !== 1) return false;
+  if (node.tagName === 'BR' && (node.getAttribute('clear') || '').toLowerCase() === 'all') {
+    return true;
+  }
+  var text = (node.textContent || '').replace(/\u00a0/g, ' ').trim();
+  return text === '--' && !node.querySelector('img, a, table');
+}
+
+/** True when parent only wraps the signature (plus whitespace / <br> / "--"). */
+function isThinSignatureWrapper(parent, signature) {
+  for (var child = parent.firstChild; child; child = child.nextSibling) {
+    if (child === signature || (child.nodeType === 1 && child.contains(signature))) continue;
+    if (child.nodeType === 3 && !/\S/.test(child.textContent || '')) continue;
+    if (child.nodeType === 1 && child.tagName === 'BR') continue;
+    if (isGmailSignatureSeparator(child)) continue;
+    return false;
+  }
+  return true;
+}
+
+function outermostSignatureBlock(editable, signature) {
+  var block = signature;
+  while (
+    block.parentNode &&
+    block.parentNode !== editable &&
+    isThinSignatureWrapper(block.parentNode, signature)
+  ) {
+    block = block.parentNode;
+  }
+  return block;
+}
+
+/**
+ * Detach Gmail's native signature (and quoted reply) so template insertion can
+ * replace the draft body without dropping signature images. Nodes are moved
+ * (not re-serialized) so <img> / styles survive our HTML sanitizer.
+ */
+function detachGmailTrailingBlocks(editable) {
+  if (!editable) return null;
+
+  var signature =
+    editable.querySelector('[data-smartmail="gmail_signature"]') ||
+    editable.querySelector('.gmail_signature');
+  var quote = editable.querySelector('.gmail_quote_container, .gmail_quote');
+  if (!signature && !quote) return null;
+
+  var fragment = document.createDocumentFragment();
+
+  if (signature && signature.parentNode) {
+    var sigBlock = outermostSignatureBlock(editable, signature);
+    var leading = [];
+    var prev = sigBlock.previousSibling;
+    while (prev && isGmailSignatureSeparator(prev)) {
+      leading.unshift(prev);
+      prev = prev.previousSibling;
+    }
+    leading.forEach((node) => {
+      fragment.appendChild(node);
+    });
+    fragment.appendChild(sigBlock);
+  }
+
+  // Quote is usually a sibling after the signature; keep it if still in the tree.
+  if (quote && editable.contains(quote)) {
+    var quoteBlock = quote;
+    while (quoteBlock.parentNode && quoteBlock.parentNode !== editable) {
+      // Only lift through thin wrappers; never pull in draft body content.
+      var parent = quoteBlock.parentNode;
+      var onlyQuote = true;
+      for (var child = parent.firstChild; child; child = child.nextSibling) {
+        if (child === quoteBlock || (child.nodeType === 1 && child.contains(quote))) continue;
+        if (child.nodeType === 3 && !/\S/.test(child.textContent || '')) continue;
+        if (child.nodeType === 1 && child.tagName === 'BR') continue;
+        onlyQuote = false;
+        break;
+      }
+      if (!onlyQuote) break;
+      quoteBlock = parent;
+    }
+    if (editable.contains(quoteBlock)) fragment.appendChild(quoteBlock);
+  }
+
+  return fragment.childNodes.length ? fragment : null;
+}
+
 const setReply = (html) => {
-  document.querySelector('div.editable[id][contenteditable][g_editable]').innerHTML = sanitizeInjectedHtml(html);
+  var editable = document.querySelector('div.editable[id][contenteditable][g_editable]');
+  if (!editable) return;
+
+  var preserved = detachGmailTrailingBlocks(editable);
+  editable.innerHTML = sanitizeInjectedHtml(html);
+  if (preserved) {
+    editable.appendChild(document.createElement('br'));
+    editable.appendChild(preserved);
+  }
 };
 
 const setReplyEmail = (email) => {
@@ -371,15 +469,29 @@ function initHermes() {
 
       clickReply();
       var attemptsLeft = 40;
+      var editableSeenFor = 0;
       var timer = setInterval(function() {
         var nextEditable = getReplyEditable();
-        if (nextEditable) {
+        if (!nextEditable) {
+          attemptsLeft -= 1;
+          if (attemptsLeft <= 0) clearInterval(timer);
+          return;
+        }
+        // Gmail often injects its signature just after the reply box appears.
+        var hasGmailSignature = !!nextEditable.querySelector(
+          '[data-smartmail="gmail_signature"], .gmail_signature'
+        );
+        editableSeenFor += 1;
+        if (hasGmailSignature || editableSeenFor >= 5) {
           clearInterval(timer);
           setReply(html);
           return;
         }
         attemptsLeft -= 1;
-        if (attemptsLeft <= 0) clearInterval(timer);
+        if (attemptsLeft <= 0) {
+          clearInterval(timer);
+          setReply(html);
+        }
       }, 100);
     });
   }

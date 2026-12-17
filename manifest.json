@@ -1,6 +1,6 @@
 {
   "name": "Lichess Gmail Tools",
-  "version": "0.1",
+  "version": "0.2",
   "manifest_version": 3,
   "description": "Tools to better support users through gmail",
   "homepage_url": "https://lichess.org",
@@ -53,8 +53,7 @@
   },
   "permissions": [
     "contextMenus",
-    "storage",
-    "tabs"
+    "storage"
   ],
   "host_permissions": [
     "https://hermes.lichess.app/*"

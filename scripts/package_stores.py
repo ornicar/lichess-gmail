@@ -28,8 +28,11 @@ PACKAGE_FILES = [
     "mousetrap.min.js",
     "LICENSE",
     "icons/icon16.png",
-    "icons/icon19.png",
+    "icons/icon16-invert.png",
+    "icons/icon32.png",
+    "icons/icon32-invert.png",
     "icons/icon48.png",
+    "icons/icon48-invert.png",
     "icons/icon128.png",
 ]
 
@@ -42,6 +45,8 @@ def load_manifest():
 def chrome_manifest(manifest):
     packaged = json.loads(json.dumps(manifest))
     packaged.pop("browser_specific_settings", None)
+    action = packaged.get("action", {})
+    action.pop("theme_icons", None)
     background = packaged.get("background", {})
     background.pop("scripts", None)
     if "service_worker" not in background:

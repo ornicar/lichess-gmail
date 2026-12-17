@@ -7,16 +7,43 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "lichess-gmail@lichess.org",
-      "strict_min_version": "121.0"
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
     }
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Lichess Gmail Tools"
+    "default_title": "Lichess Gmail Tools",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "theme_icons": [
+      {
+        "light": "icons/icon16.png",
+        "dark": "icons/icon16-invert.png",
+        "size": 16
+      },
+      {
+        "light": "icons/icon32.png",
+        "dark": "icons/icon32-invert.png",
+        "size": 32
+      },
+      {
+        "light": "icons/icon48.png",
+        "dark": "icons/icon48-invert.png",
+        "size": 48
+      }
+    ]
   },
   "options_ui": { "page": "options.html" },
   "icons": {
     "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
@@ -25,8 +52,6 @@
     "service_worker": "background.js"
   },
   "permissions": [
-    "clipboardRead",
-    "clipboardWrite",
     "contextMenus",
     "storage",
     "tabs"
